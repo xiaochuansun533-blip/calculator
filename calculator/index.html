@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>计算器（加减乘除）</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, Arial;
+         background:#0f172a;
+          color:#e2e8f0;
+           display:grid;
+            place-items:center;
+             min-height:100vh;
+             }
+    .calc 
+    { 
+        width: 320px;
+         background:#111827;
+          border-radius:18px;
+           padding:16px; 
+           box-shadow: 0 10px 30px rgba(0,0,0,.35);
+         }
+    .screen {
+      height: 72px;
+       background:#0b1220;
+        color:#e5e7eb;
+      border-radius:12px; 
+      padding:12px;
+       display:flex;
+        align-items:end; 
+        justify-content:flex-end;
+      font-size: 34px; 
+      letter-spacing: 1px;
+       overflow:hidden;
+    }
+    .keys { 
+        margin-top:12px; 
+        display:grid;
+         grid-template-columns: repeat(4, 1fr);
+          gap:10px; 
+        }
+    button {
+      height:56px;
+       border:none; 
+       border-radius:12px;
+        font-size:18px; 
+        cursor:pointer;
+         color:#e5e7eb;
+          background:#1f2937;
+    }
+    button.op { background:#374151; }
+    button.eq { background:#2563eb; }
+    button.wide { grid-column: span 2; }
+    button:active { transform: translateY(1px); }
+  </style>
+</head>
+<body>
+  <div class="calc" role="application" aria-label="简易四则运算计算器">
+    <div id="screen" class="screen" aria-live="polite">0</div>
+    <div class="keys">
+      <button data-act="clear" class="op">AC</button>
+      <button data-act="invert" class="op">±</button>
+      <button data-act="percent" class="op">%</button>
+      <button data-op="÷" class="op">÷</button>
+
+      <button data-num="7">7</button>
+      <button data-num="8">8</button>
+      <button data-num="9">9</button>
+      <button data-op="×" class="op">×</button>
+
+      <button data-num="4">4</button>
+      <button data-num="5">5</button>
+      <button data-num="6">6</button>
+      <button data-op="−" class="op">−</button>
+
+      <button data-num="1">1</button>
+      <button data-num="2">2</button>
+      <button data-num="3">3</button>
+      <button data-op="+" class="op">+</button>
+
+      <button data-num="0" class="wide">0</button>
+      <button data-num=".">.</button>
+      <button data-act="eq" class="eq">=</button>
+    </div>
+  </div>
+
+  <script>
+    // —— 核心状态（引用类型：对象，集中管理 UI 状态）——
+    const state = {
+      display: "0",      // 当前屏幕显示的字符串
+      first: null,       // 第一个操作数（number 或 null）
+      op: null,          // 待计算的运算符：+ − × ÷
+      isTyping: false    // 是否正在输入新数字
+    };
+    
+    const screen = document.getElementById('screen');
+    const keys = document.querySelector('.keys');
+//更新计算器屏幕的情况
+//第一次输入
+//在按了运算符按钮之后第二次输入
+//计算结果显示
+//新的运算数和计算结果不一样
+//归零
+//取反
+//加小数点
+    function updateScreen()//更新计算器屏幕 
+    {
+      screen.textContent = state.display;
+    }
+
+    function inputDigit(ch) //输入的是监听到的按钮对应的符号
+    {
+      if (ch === '.' && state.display.includes('.')) return; // 防止多个小数点
+      if (!state.isTyping) //isTyping记录输入状态，false表示没有在输入
+      {
+        state.display = (ch === '.') ? '0.' : ch;//开始输入，如果一开始是小于1的数，显示0.
+        state.isTyping = true;
+      }
+       else 
+       {
+        state.display = (state.display === '0' && ch !== '.') ? ch : state.display + ch;//state.display是0并且输入的不是小数点，其实就是最高位不能是0
+      }
+      updateScreen();
+    }
+
+    function setOperator(nextOp) 
+    {
+      const current = parseFloat(state.display);//把屏幕上的字符串转换成数字
+      if (state.first === null) 
+      {
+        // 首次按运算符：缓存第一个操作数
+        state.first = current;
+      } else if (state.op && state.isTyping) 
+      {
+        // 连续运算：先把上一次算出来（链式运算  例如 2 + 3 × 4）
+        state.first = compute(state.first, current, state.op);
+        state.display = String(state.first);
+        updateScreen();
+      }
+      state.op = nextOp;
+      state.isTyping = false; // 进入输入下一个数的状态
+    }
+
+    function compute(a, b, op)//计算      a op  b 
+    {
+      switch (op) {
+        case '+': return a + b;
+        case '−': return a - b;
+        case '×': return a * b;
+        case '÷': return b === 0 ? NaN : a / b;
+        default:  return b;
+      }
+    }
+
+    function equal() 
+    {
+      if (state.op === null) return;//如果没有按过运算符按钮，那按等号没有意义
+      const second = parseFloat(state.display);
+      const result = compute(state.first, second, state.op);//计算
+      state.display = String(result);//结果显示在屏幕上
+      state.first = null;//第一个操作数
+      state.op = null;//按了等号，计算完成，重置，运算符按钮编程没有按过的状态
+      state.isTyping = false;
+      updateScreen();
+    }
+
+    function clearAll() {
+      state.display = "0";
+      state.first = null;
+      state.op = null;
+      state.isTyping = false;
+      updateScreen();
+    }
+
+    function invert() {
+      state.display = String(-parseFloat(state.display));
+      updateScreen();
+    }
+
+    function percent() {
+      state.display = String(parseFloat(state.display) / 100);
+      updateScreen();
+    }
+
+    // 事件委托（作用域 + 闭包：下面的回调会“记住”对 state/screen 的引用）
+    keys.addEventListener('click', (e) => {
+      const t = e.target;
+      if (t.dataset.num) //html代码里dataset.num属性，要么是数字，要么是小数点
+      {
+        inputDigit(t.dataset.num);
+      } 
+      else if (t.dataset.op) 
+      {
+        setOperator(t.dataset.op);
+      } else if (t.dataset.act === 'eq') {
+        equal();//等号，计算结束
+      } else if (t.dataset.act === 'clear') {
+        clearAll();//归零
+      } else if (t.dataset.act === 'invert') {
+        invert();//取反
+      } else if (t.dataset.act === 'percent') {
+        percent();//加小数点
+      }
+    });
+
+    // 初始渲染
+    updateScreen();
+  </script>
+</body>
+</html>
